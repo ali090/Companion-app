@@ -1,0 +1,13 @@
+{
+  "name": "default",
+  "outfits": [
+    { "id": "primary",   "label": "الزي الأساسي", "file": "outfits/outfit_01_primary.webp" },
+    { "id": "casual",    "label": "كاجوال",       "file": "outfits/outfit_02_casual.webp" },
+    { "id": "home",      "label": "ملابس البيت",  "file": "outfits/outfit_03_home.webp" },
+    { "id": "winter",    "label": "شتوي",         "file": "outfits/outfit_04_winter.webp" },
+    { "id": "formal",    "label": "رسمي",         "file": "outfits/outfit_05_formal.webp" },
+    { "id": "sleepwear", "label": "ملابس النوم",  "file": "outfits/outfit_06_sleepwear.webp" },
+    { "id": "summer",    "label": "صيفي",         "file": "outfits/outfit_07_summer.webp" },
+    { "id": "special",   "label": "خاص",          "file": "outfits/outfit_08_special.webp" }
+  ]
+}
