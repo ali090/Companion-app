@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 /**
  * Loads the character from assets/character/.
  *  - busts/<emotion key>.webp  : 16 face expressions (same framing, so they cross-fade cleanly)
- *  - outfits/*.webp            : full-body images listed in pack.json
+ *  - outfits/outfit_NN_name.webp : full-body images listed in pack.json
  * To use a different character, replace the files and edit pack.json. No code changes needed.
  */
 class CharacterPack(private val context: Context) {
@@ -46,16 +46,19 @@ class CharacterPack(private val context: Context) {
 
     private fun load(path: String, targetHeight: Int): Bitmap? {
         val key = "$path@$targetHeight"
-        cache.get(key)?.let { return it }
-        return try {
-            val src = context.assets.open(path).use { BitmapFactory.decodeStream(it) } ?: return null
-            val w = (src.width.toFloat() * targetHeight / src.height).roundToInt().coerceAtLeast(1)
-            val scaled = if (src.height == targetHeight) src else Bitmap.createScaledBitmap(src, w, targetHeight, true)
-            if (scaled !== src) src.recycle()
-            cache.put(key, scaled)
-            scaled
+        val hit = cache.get(key)
+        if (hit != null) return hit
+
+        val src: Bitmap = try {
+            context.assets.open(path).use { BitmapFactory.decodeStream(it) }
         } catch (e: Exception) {
             null
-        }
+        } ?: return null
+
+        val w = (src.width.toFloat() * targetHeight / src.height).roundToInt().coerceAtLeast(1)
+        val scaled = if (src.height == targetHeight) src else Bitmap.createScaledBitmap(src, w, targetHeight, true)
+        if (scaled !== src) src.recycle()
+        cache.put(key, scaled)
+        return scaled
     }
 }
