@@ -7,3 +7,7 @@ local.properties
 *.apk
 *.aab
 key.properties
+# game audio and lip files are never committed (voice clips stay on the phone)
+*.wav
+*.lip
+EulaVoicePack*/

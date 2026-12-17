@@ -48,6 +48,9 @@ class MascotView(context: Context) : View(context) {
     /** mirror the picture (walking to the left) */
     var flip = false
 
+    /** small body pulse while a voice is playing */
+    var talking = false
+
     /** vertical bounce while walking, in px (0 = none) */
     var bobPx = 0f
 
@@ -147,7 +150,7 @@ class MascotView(context: Context) : View(context) {
             val h = height.toFloat()
 
             val breathe = sin(t * 2 * PI / 3.4).toFloat()
-            var sy = 1f + 0.012f * breathe
+            var sy = 1f + 0.012f * breathe + (if (talking) 0.012f * sin(t * 13.0).toFloat() else 0f)
             var sx = 1f - 0.005f * breathe
             tiltCur += (tiltTarget - tiltCur) * 0.08f
             var rot = 1.1f * sin(t * 2 * PI / 5.3).toFloat() + tiltCur

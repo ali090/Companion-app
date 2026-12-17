@@ -87,6 +87,48 @@ class Prefs(context: Context) {
         get() = s("persona", DEFAULT_PERSONA)
         set(v) { sp.edit().putString("persona", v).apply() }
 
+    /** long-term facts about the user, kept in your own Cloudflare D1 through the private proxy (/memory) */
+    var cloudMemory: Boolean
+        get() = sp.getBoolean("cloudMemory", false)
+        set(v) { sp.edit().putBoolean("cloudMemory", v).apply() }
+
+    /** the model also writes a Japanese version of each reply, spoken by the phone's Japanese voice */
+    var voiceJa: Boolean
+        get() = sp.getBoolean("voiceJa", false)
+        set(v) { sp.edit().putBoolean("voiceJa", v).apply() }
+
+    /** tree URI of a folder with the user's own voice clips (see README) */
+    var voiceDir: String
+        get() = s("voiceDir", "")
+        set(v) { sp.edit().putString("voiceDir", v).apply() }
+
+    var memSyncedAt: Long
+        get() = sp.getLong("memSyncedAt", 0L)
+        set(v) { sp.edit().putLong("memSyncedAt", v).apply() }
+
+    fun memory(): List<String> {
+        val out = ArrayList<String>()
+        try {
+            val arr = JSONArray(s("memCache", "[]"))
+            for (i in 0 until arr.length()) out.add(arr.getString(i))
+        } catch (e: Exception) {
+            // corrupted cache: ignore, it is re-downloaded
+        }
+        return out
+    }
+
+    fun setMemory(list: List<String>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(it) }
+        sp.edit().putString("memCache", arr.toString()).apply()
+    }
+
+    fun addMemoryLocal(text: String) {
+        val list = memory().toMutableList()
+        if (list.none { it.equals(text, ignoreCase = true) }) list.add(0, text)
+        setMemory(list.take(60))
+    }
+
     // ---- chat memory (last messages only) ----
     fun history(): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>()

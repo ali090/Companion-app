@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
  * (Gemini, Cloudflare Workers AI, Groq, OpenRouter, ...). No libraries needed.
  */
 class AiClient(private val prefs: Prefs) {
-    data class Reply(val text: String, val emotion: Emotion)
+    data class Reply(val text: String, val emotion: Emotion, val ja: String? = null, val remember: String? = null)
 
     class AiException(message: String) : IOException(message)
 
@@ -33,11 +33,80 @@ class AiClient(private val prefs: Prefs) {
         }
     }
 
+    // ------------------------------------------------------------ long-term memory (private proxy /memory)
+
+    private fun memoryUrl(): String = prefs.baseUrl.trim().trimEnd('/') + "/memory"
+
+    private fun call(method: String, url: String, body: String?): Pair<Int, String> {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = method
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.setRequestProperty("Authorization", "Bearer ${prefs.apiKey.trim()}")
+            if (body != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            return Pair(code, stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Downloads the saved facts into the local cache. Errors are ignored: the cache is just used as it is. */
+    private fun syncMemoryNow() {
+        try {
+            val (code, text) = call("GET", memoryUrl(), null)
+            if (code !in 200..299) return
+            val arr = JSONObject(text).getJSONArray("facts")
+            val list = ArrayList<String>()
+            for (i in 0 until arr.length()) list.add(arr.getJSONObject(i).getString("text"))
+            prefs.setMemory(list)
+            prefs.memSyncedAt = System.currentTimeMillis()
+        } catch (e: Exception) {
+            // offline or no /memory on this server
+        }
+    }
+
+    fun syncMemory() {
+        if (!prefs.cloudMemory) return
+        io.execute { syncMemoryNow() }
+    }
+
+    fun remember(text: String) {
+        if (!prefs.cloudMemory || text.isBlank()) return
+        prefs.addMemoryLocal(text.trim())
+        io.execute {
+            try {
+                call("POST", memoryUrl(), JSONObject().put("text", text.trim()).toString())
+            } catch (e: Exception) {
+                // saved locally; it will be used from the cache
+            }
+        }
+    }
+
+    fun forgetAll(callback: (Boolean) -> Unit) {
+        io.execute {
+            val ok = try {
+                call("DELETE", memoryUrl(), null).first in 200..299
+            } catch (e: Exception) {
+                false
+            }
+            if (ok) prefs.setMemory(emptyList())
+            main.post { callback(ok) }
+        }
+    }
+
     private fun request(history: List<Pair<String, String>>, userText: String, context: String): Reply {
         val base = prefs.baseUrl.trim().trimEnd('/')
         if (base.isEmpty() || prefs.apiKey.isBlank() || prefs.model.isBlank()) {
             throw AiException("أدخل الرابط والمفتاح واسم النموذج من إعدادات التطبيق")
         }
+        if (prefs.cloudMemory && System.currentTimeMillis() - prefs.memSyncedAt > 10 * 60_000L) syncMemoryNow()
 
         val messages = JSONArray()
         messages.put(JSONObject().put("role", "system").put("content", systemPrompt(context)))
@@ -50,7 +119,7 @@ class AiClient(private val prefs: Prefs) {
             .put("model", prefs.model.trim())
             .put("messages", messages)
             .put("temperature", 0.8)
-            .put("max_tokens", 600)
+            .put("max_tokens", 800)
 
         val conn = URL("$base/chat/completions").openConnection() as HttpURLConnection
         try {
@@ -92,7 +161,25 @@ class AiClient(private val prefs: Prefs) {
         val p = prefs.persona
             .replace("{name}", prefs.name)
             .replace("{emotions}", Emotion.keysCsv)
-        return if (context.isBlank()) p else "$p\n\nمعلومات الآن: $context"
+        val sb = StringBuilder(p)
+        if (context.isNotBlank()) sb.append("\n\nمعلومات الآن: ").append(context)
+        val facts = prefs.memory()
+        if (prefs.cloudMemory && facts.isNotEmpty()) {
+            sb.append("\n\nما تعرفينه عن المستخدم من قبل (استخدميه بشكل طبيعي، ولا تكرري كل شيء في كل رد):\n")
+            facts.take(40).forEach { sb.append("- ").append(it).append('\n') }
+        }
+        val extra = ArrayList<String>()
+        if (prefs.voiceJa) {
+            extra.add("أضيفي إلى الـJSON حقل \"ja\": نفس ردك بالياباني، جملة أو جملتان قصيرتان بنبرة شخصيتك، بدون إيموجي ولا رموز.")
+        }
+        if (prefs.cloudMemory) {
+            extra.add(
+                "إذا ذكر المستخدم الآن معلومة ثابتة عن نفسه تستحق الحفظ (اسمه، ما يحبه أو يكرهه، عمله، دراسته، عاداته) " +
+                    "أضيفي حقل \"remember\" بجملة عربية قصيرة تصف المعلومة. وإلا لا تضيفي هذا الحقل."
+            )
+        }
+        if (extra.isNotEmpty()) sb.append("\n\nتعليمات إضافية لصيغة الرد:\n").append(extra.joinToString("\n"))
+        return sb.toString()
     }
 
     private fun parse(raw: String): Reply {
@@ -104,7 +191,11 @@ class AiClient(private val prefs: Prefs) {
             try {
                 val o = JSONObject(s.substring(a, b + 1))
                 val t = o.optString("text", "").trim()
-                if (t.isNotEmpty()) return Reply(t, Emotion.from(o.optString("emotion", "neutral")))
+                if (t.isNotEmpty()) {
+                    val ja = o.optString("ja", "").trim().ifEmpty { null }
+                    val mem = o.optString("remember", "").trim().take(200).ifEmpty { null }
+                    return Reply(t, Emotion.from(o.optString("emotion", "neutral")), ja, mem)
+                }
             } catch (e: Exception) {
                 // model ignored the JSON format: fall through and use the plain text
             }

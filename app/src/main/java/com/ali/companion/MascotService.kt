@@ -1,5 +1,6 @@
 package com.ali.companion
 
+import android.Manifest
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -14,6 +15,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
@@ -22,6 +24,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -34,6 +37,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
@@ -86,6 +92,8 @@ class MascotService : Service() {
     private var screenOn = true
     private var snapAnim: ValueAnimator? = null
     private var clipAnim: ValueAnimator? = null
+    private var voiceBox: Voice? = null
+    private var recognizer: SpeechRecognizer? = null
     private var clipToken = 0
     private var poseIdx = -1
 
@@ -144,7 +152,7 @@ class MascotService : Service() {
                 Intent.ACTION_SCREEN_OFF -> pause()
                 Intent.ACTION_SCREEN_ON -> resume()
                 Intent.ACTION_USER_PRESENT -> if (prefs.chatter) {
-                    sayPair(Lines.welcomeBack())
+                    sayPair(Lines.welcomeBack(), "greet")
                     h.postDelayed({ startWave() }, 600)
                 }
                 Intent.ACTION_BATTERY_LOW -> sayPair(Lines.batteryLow())
@@ -189,6 +197,7 @@ class MascotService : Service() {
         }
         if (mascot == null) {
             createMascot()
+            ai.syncMemory()
             h.removeCallbacks(idleRunnable)
             h.removeCallbacks(ambientRunnable)
             h.removeCallbacks(outfitRunnable)
@@ -197,7 +206,7 @@ class MascotService : Service() {
             h.postDelayed(idleRunnable, 60_000L)
             h.postDelayed(ambientRunnable, 15_000L)
             h.postDelayed(outfitRunnable, 5 * 60_000L)
-            sayPair(Lines.start())
+            sayPair(Lines.start(), "greet")
             h.postDelayed({ startWave() }, 700)
         }
         when (intent?.action) {
@@ -215,6 +224,8 @@ class MascotService : Service() {
         closeChat()
         hideBubble()
         removeMascot()
+        voiceBox?.shutdown()
+        voiceBox = null
         super.onDestroy()
     }
 
@@ -249,6 +260,8 @@ class MascotService : Service() {
     }
 
     private fun pause() {
+        voiceBox?.stop()
+        stopListening()
         cancelClip()
         screenOn = false
         mascot?.running = false
@@ -466,7 +479,7 @@ class MascotService : Service() {
                 closeChat()
                 return
             }
-            sayPair(Lines.tap())
+            sayPair(Lines.tap(), "tap")
             if (rnd.nextInt(4) == 0) h.postDelayed({ startWave() }, 250)
         }
 
@@ -503,10 +516,24 @@ class MascotService : Service() {
 
     // ---------------------------------------------------------------- speaking
 
-    private fun sayPair(p: Pair<Emotion, String>) = say(p.first, p.second)
+    private fun voice(): Voice {
+        voiceBox?.let { return it }
+        val v = Voice(this, prefs)
+        v.onSpeaking = { speaking -> mascot?.talking = speaking }
+        v.onProblem = { msg -> say(Emotion.SAD, msg) }
+        voiceBox = v
+        return v
+    }
 
-    private fun say(e: Emotion, text: String, persist: Boolean = false) {
+    /** [clip]: situation name for the user's own voice clips (greet, tap...); the emotion name is the fallback. */
+    private fun sayPair(p: Pair<Emotion, String>, clip: String? = null) = say(p.first, p.second, clip = clip, clipChance = 70)
+
+    private fun say(
+        e: Emotion, text: String, persist: Boolean = false,
+        ja: String? = null, clip: String? = null, clipChance: Int = 100
+    ) {
         val m = mascot ?: return
+        voiceBox?.stop()
         cancelClip()
         emotion = e
         poseIdx = pickPose(e)
@@ -527,6 +554,14 @@ class MascotService : Service() {
         showBubble(text, e)
         h.removeCallbacks(hideRunnable)
         if (!persist) h.postDelayed(hideRunnable, (3000L + text.length * 70L).coerceAtMost(12000L))
+
+        if (!persist) {
+            if (prefs.voiceJa && !ja.isNullOrBlank()) {
+                voice().speakJapanese(ja)
+            } else if (prefs.voiceDir.isNotBlank() && rnd.nextInt(100) < clipChance) {
+                voice().playFor(clip, e.key)
+            }
+        }
     }
 
     private fun showBubble(text: String, e: Emotion) {
@@ -767,7 +802,13 @@ class MascotService : Service() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setPadding(dp(14), dp(10), dp(14), dp(10))
         }
+        val mic = TextView(this).apply {
+            text = "🎤"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
         root.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(mic)
         root.addView(send)
 
         val submit = {
@@ -776,6 +817,9 @@ class MascotService : Service() {
             if (t.isNotEmpty()) ask(t)
         }
         send.setOnClickListener { submit() }
+        mic.setOnClickListener {
+            if (recognizer != null) stopListening(mic) else startListening(input, mic, submit)
+        }
         input.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 submit()
@@ -816,7 +860,73 @@ class MascotService : Service() {
         }
     }
 
+    /** Voice input with the phone's speech recognizer (Arabic). Needs the microphone permission from the settings screen. */
+    private fun startListening(input: EditText, mic: TextView, submit: () -> Unit) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            input.hint = "فعّل صلاحية الميكروفون من إعدادات التطبيق أول"
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            input.hint = "جوالك ما فيه خدمة تعرّف على الصوت"
+            return
+        }
+        voiceBox?.stop()
+        val sr = SpeechRecognizer.createSpeechRecognizer(this)
+        recognizer = sr
+        sr.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {
+                mic.text = "⏺"
+                input.hint = "أسمعك..."
+            }
+
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                val t = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!t.isNullOrBlank()) input.setText(t)
+            }
+
+            override fun onResults(results: Bundle?) {
+                val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                stopListening(mic)
+                if (!t.isNullOrBlank()) {
+                    input.setText(t)
+                    submit()
+                } else {
+                    input.hint = "ما سمعتك، جرّب مرة ثانية"
+                }
+            }
+
+            override fun onError(error: Int) {
+                stopListening(mic)
+                input.hint = "ما سمعتك، جرّب مرة ثانية"
+            }
+        })
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-IQ")
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        try {
+            sr.startListening(i)
+        } catch (e: Exception) {
+            stopListening(mic)
+        }
+    }
+
+    private fun stopListening(mic: TextView? = null) {
+        val sr = recognizer ?: return
+        recognizer = null
+        try { sr.cancel() } catch (e: Exception) { /* not running */ }
+        try { sr.destroy() } catch (e: Exception) { /* already destroyed */ }
+        mic?.text = "🎤"
+    }
+
     private fun closeChat() {
+        stopListening()
         chat?.let { try { wm.removeView(it) } catch (e: Exception) { /* not attached */ } }
         chat = null
         mascot?.setTilt(0f)
@@ -828,7 +938,8 @@ class MascotService : Service() {
             result.onSuccess { r ->
                 prefs.addHistory("user", text)
                 prefs.addHistory("assistant", r.text)
-                say(r.emotion, r.text)
+                say(r.emotion, r.text, ja = r.ja)
+                r.remember?.let { ai.remember(it) }
             }.onFailure { err ->
                 val msg = (err.message ?: "تعذر الاتصال").take(140)
                 say(Emotion.SAD, msg)

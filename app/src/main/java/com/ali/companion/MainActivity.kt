@@ -27,6 +27,7 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
 /** Settings screen. Everything is built in code, so the project needs no layout files or libraries. */
 class MainActivity : Activity() {
@@ -208,6 +209,7 @@ class MainActivity : Activity() {
         buildPower(root)
         buildAppearance(root)
         buildAi(root)
+        buildVoice(root)
         buildBehavior(root)
 
         building = false
@@ -362,6 +364,84 @@ class MainActivity : Activity() {
         override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
     }
 
+    private var voiceTest: Voice? = null
+    private lateinit var folderInfo: TextView
+
+    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+
+    private fun folderText(): String {
+        if (prefs.voiceDir.isBlank()) return "لم يُختر مجلد بعد"
+        val keys = Voice(this, prefs).packKeys()
+        return if (keys.isEmpty()) "المجلد مختار لكن ما لقيت فيه ملفات صوت بأسماء مناسبة"
+        else "✅ المقاطع المتاحة: " + keys.joinToString("، ")
+    }
+
+    private fun buildVoice(root: LinearLayout) {
+        val box = section(root, "الذاكرة والصوت")
+
+        box.addView(label("الذاكرة طويلة المدى تُحفظ في حسابك على Cloudflare عبر وسيطك الخاص (المسار /memory)، وتبقى حتى لو غيّرت الجوال.", 12f, cSub, top = 2))
+        switchRow(box, "ذاكرة سحابية: تتذكر أشياء عنك", prefs.cloudMemory) {
+            prefs.cloudMemory = it
+            if (it) AiClient(prefs).syncMemory()
+        }
+        box.addView(button("مسح ما تعرفه عني") {
+            AiClient(prefs).forgetAll { ok -> toast(if (ok) "تم مسح الذاكرة" else "ما قدرت أمسحها (تأكد من الرابط والمفتاح)") }
+        })
+
+        box.addView(label("الصوت", 14f, cAccent, bold = true, top = 18))
+        box.addView(label("ردودها الجديدة بالعربي في الفقاعة، وتُنطق نسخة يابانية منها بصوت الجوال (ليس صوت شخصية حقيقية).", 12f, cSub, top = 2))
+        switchRow(box, "صوت ياباني لردود المحادثة", prefs.voiceJa) { prefs.voiceJa = it }
+        box.addView(button("اختبار الصوت الياباني") {
+            voiceTest?.shutdown()
+            voiceTest = Voice(this, prefs).also { v ->
+                v.onProblem = { msg -> toast(msg) }
+                v.speakJapanese("こんにちは。今日も一緒にがんばろうね。")
+            }
+        })
+
+        box.addView(label("مقاطع صوت من ملفاتك الخاصة (مجلد في جوالك، أسماء الملفات مثل angry_1.ogg أو tap_2.mp3)", 12f, cSub, top = 14))
+        folderInfo = label(folderText(), 12f, Color.WHITE, top = 4)
+        box.addView(folderInfo)
+        box.addView(button("اختيار مجلد المقاطع") {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+            startActivityForResult(i, REQ_VOICE_DIR)
+        })
+        box.addView(button("تشغيل مقطع للتجربة") {
+            voiceTest?.shutdown()
+            val v = Voice(this, prefs)
+            voiceTest = v
+            if (!v.playFor("tap", "greet", "angry", "teasing")) toast("ما في مقاطع. اختر المجلد أول")
+        })
+
+        box.addView(label("للمحادثة بصوتك (زر 🎤 بنافذة الكتابة)", 14f, cAccent, bold = true, top = 18))
+        box.addView(button("السماح بالميكروفون") {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+        })
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_VOICE_DIR && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: Exception) {
+                // permission may already be persistent
+            }
+            prefs.voiceDir = uri.toString()
+            folderInfo.text = folderText()
+        }
+    }
+
+    override fun onDestroy() {
+        voiceTest?.shutdown()
+        voiceTest = null
+        super.onDestroy()
+    }
+
     private fun buildBehavior(root: LinearLayout) {
         val box = section(root, "السلوك")
         switchRow(box, "تتكلم من نفسها بين فترة وفترة", prefs.chatter) { prefs.chatter = it }
@@ -383,5 +463,10 @@ class MainActivity : Activity() {
             }
         })
         box.addView(label("تلميح: اسحب الشخصية لتحريكها وستلتصق بحافة الشاشة. لمسة = تتفاعل، ضغطة مطولة = محادثة.", 12f, cSub, top = 12))
+    }
+
+    companion object {
+        private const val REQ_VOICE_DIR = 41
+        private const val REQ_MIC = 42
     }
 }
