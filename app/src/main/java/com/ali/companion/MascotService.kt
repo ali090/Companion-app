@@ -641,13 +641,14 @@ class MascotService : Service() {
                     else -> rnd.nextBoolean()
                 }
                 val n = frames.size
-                val period = 2 * (n - 1)
-                val cycleSec = 1.1f                              // one full step cycle
+                val loop = pack.clipLoops(outfit, "walk")
+                val period = if (loop) n else 2 * (n - 1)
+                val cycleSec = 0.9f                              // one full step cycle
                 val fps = (period / cycleSec).coerceIn(4f, 12f)
-                val speed = hpx * 0.45f / cycleSec               // px per second
+                val speed = hpx * 0.5f / cycleSec                // px per second
                 val seconds = 1.5f + rnd.nextFloat() * 2.5f
                 val dist = (speed * seconds).roundToInt()
-                playClip(frames, fps, (seconds * 1000).toLong(), if (goRight) dist else -dist)
+                playClip(frames, fps, (seconds * 1000).toLong(), if (goRight) dist else -dist, loop)
             }
         }.start()
     }
@@ -662,13 +663,13 @@ class MascotService : Service() {
             h.post {
                 if (token != clipToken || clipAnim != null || frames.isEmpty()) return@post
                 val period = 2 * (frames.size - 1)
-                playClip(frames, 8f, (2000L * period / 8L).coerceAtLeast(1500L), 0)
+                playClip(frames, 8f, (2000L * period / 8L).coerceAtLeast(1500L), 0, false)
             }
         }.start()
     }
 
-    /** Plays [frames] back and forth. [move] > 0 walks right, < 0 walks left, 0 stays put. */
-    private fun playClip(frames: List<Bitmap>, fps: Float, durationMs: Long, move: Int) {
+    /** Plays [frames] (wrapping around if [loop], else back and forth). [move] > 0 walks right, < 0 walks left, 0 stays put. */
+    private fun playClip(frames: List<Bitmap>, fps: Float, durationMs: Long, move: Int, loop: Boolean) {
         val m = mascot ?: return
         val lp = mascotLp ?: return
         if (frames.isEmpty()) return
@@ -683,14 +684,14 @@ class MascotService : Service() {
         m.setImage(frames[0], false)
 
         val n = frames.size
-        val period = if (n > 1) 2 * (n - 1) else 1
+        val period = if (loop) n else if (n > 1) 2 * (n - 1) else 1
         var shown = 0
         val a = ValueAnimator.ofFloat(0f, 1f)
         a.duration = durationMs
         a.interpolator = LinearInterpolator()
         a.addUpdateListener { va ->
             val step = ((va.currentPlayTime * fps / 1000f).toInt()) % period
-            val idx = if (step < n) step else period - step
+            val idx = if (loop || step < n) step else period - step
             if (idx != shown) {
                 shown = idx
                 m.setImage(frames[idx], false)

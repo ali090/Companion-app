@@ -27,7 +27,10 @@ OUTFITS = {
     "main": "primary", "out": "casual", "home": "home", "winter": "winter",
     "date": "formal", "night": "sleepwear", "summer": "summer", "white": "special",
 }
-CLIPS = {"walk": "*walk*", "wave": "*wave*", "tsundere": "*tsundere*"}
+# patterns are tried in order; the first one that matches a file wins (walk2 = the 2nd, better walk sheet)
+CLIPS = {"walk": ("*walk2*", "*walk*"), "wave": ("*wave*",), "tsundere": ("*tsundere*",)}
+# "loop" = frames 0..n-1 then back to 0; "pingpong" = forward then backward
+MODES = {"walk": "loop", "wave": "pingpong", "tsundere": "pingpong"}
 
 
 def key_green(bgr):
@@ -97,19 +100,25 @@ def diff(a, b):
 
 # frames closer than this to an earlier frame are dropped (the generator repeats
 # half-cycles in row 2); waves/poses differ only slightly so they keep everything.
-DEDUPE = {"walk": 16.0, "wave": 3.0, "tsundere": 3.0}
+DEDUPE = {"walk": 0.0, "wave": 3.0, "tsundere": 3.0}
 
 
 def build(report=False):
     meta = {}
     for folder, outfit in OUTFITS.items():
         for clip, pat in CLIPS.items():
-            files = [p for p in glob.glob(os.path.join(SRC, "eula_" + folder, pat))
-                     if p.lower().endswith((".jpeg", ".jpg"))]
+            files = []
+            for pt in pat:
+                files = [p for p in glob.glob(os.path.join(SRC, "eula_" + folder, pt))
+                         if p.lower().endswith((".jpeg", ".jpg"))]
+                if files:
+                    break
             if not files:
                 print("missing", folder, clip)
                 continue
             frames = [clean_alpha(f) for f in cells_of(sorted(files)[0])]
+            if clip == "walk":
+                frames = frames[:COLS]   # row 2 of the walk sheets just repeats row 1
             # drop near-duplicates (the generator often repeats the cycle in row 2)
             uniq = []
             for f in frames:
@@ -156,7 +165,8 @@ def build(report=False):
                 im.save(os.path.join(OUT, name), "WEBP", quality=80, method=3)
                 names.append(name)
             meta.setdefault(outfit, {})[clip] = {"frames": names, "w": cw, "h": ch,
-                                                  "figure_h": OUT_H, "pad": PAD}
+                                                  "figure_h": OUT_H, "pad": PAD,
+                                                  "mode": MODES[clip]}
             print(f"{outfit:9s} {clip:9s} {len(names)} frames  canvas {cw}x{ch}")
     if not report:
         with open(os.path.join(OUT, "clips.json"), "w", encoding="utf-8") as fh:

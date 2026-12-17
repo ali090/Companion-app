@@ -17,7 +17,7 @@ class CharacterPack(private val context: Context) {
     data class Outfit(val id: String, val label: String, val file: String)
 
     /** One animation of one outfit: frame files plus the canvas/figure height ratio. */
-    private class Clip(val frames: List<String>, val ratio: Float)
+    private class Clip(val frames: List<String>, val ratio: Float, val loop: Boolean)
 
     val outfits = ArrayList<Outfit>()
     private val clips = HashMap<String, Clip>()
@@ -49,13 +49,16 @@ class CharacterPack(private val context: Context) {
                     val list = ArrayList<String>()
                     for (i in 0 until arr.length()) list.add(arr.getString(i))
                     val ratio = c.getInt("h").toFloat() / c.getInt("figure_h").toFloat()
-                    if (list.isNotEmpty()) clips["$outfit/$clip"] = Clip(list, ratio)
+                    if (list.isNotEmpty()) clips["$outfit/$clip"] = Clip(list, ratio, c.optString("mode", "pingpong") == "loop")
                 }
             }
         } catch (e: Exception) {
             // no clips: the mascot simply stays a still picture
         }
     }
+
+    /** true: play frames 0..n-1 and wrap around; false: play forward then backward. */
+    fun clipLoops(outfit: String, clip: String): Boolean = clips["$outfit/$clip"]?.loop ?: false
 
     fun clipCount(outfit: String, clip: String): Int = clips["$outfit/$clip"]?.frames?.size ?: 0
 
