@@ -53,6 +53,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("chatter", true)
         set(v) { sp.edit().putBoolean("chatter", v).apply() }
 
+    /** body motion: walking around, waving, full-body poses that follow the emotion */
+    var motion: Boolean
+        get() = sp.getBoolean("motion", true)
+        set(v) { sp.edit().putBoolean("motion", v).apply() }
+
     var autostart: Boolean
         get() = sp.getBoolean("autostart", true)
         set(v) { sp.edit().putBoolean("autostart", v).apply() }

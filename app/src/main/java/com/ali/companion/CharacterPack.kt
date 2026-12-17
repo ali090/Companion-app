@@ -16,7 +16,11 @@ import kotlin.math.roundToInt
 class CharacterPack(private val context: Context) {
     data class Outfit(val id: String, val label: String, val file: String)
 
+    /** One animation of one outfit: frame files plus the canvas/figure height ratio. */
+    private class Clip(val frames: List<String>, val ratio: Float)
+
     val outfits = ArrayList<Outfit>()
+    private val clips = HashMap<String, Clip>()
 
     private val cache = object : LruCache<String, Bitmap>(40 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
@@ -33,6 +37,42 @@ class CharacterPack(private val context: Context) {
         } catch (e: Exception) {
             // keep going with an empty outfit list; bust mode still works
         }
+        // optional animation frames (assets/character/clips.json, made by tools/build_clips.py)
+        try {
+            val text = context.assets.open("character/clips.json").bufferedReader().use { it.readText() }
+            val root = JSONObject(text)
+            for (outfit in root.keys()) {
+                val per = root.getJSONObject(outfit)
+                for (clip in per.keys()) {
+                    val c = per.getJSONObject(clip)
+                    val arr = c.getJSONArray("frames")
+                    val list = ArrayList<String>()
+                    for (i in 0 until arr.length()) list.add(arr.getString(i))
+                    val ratio = c.getInt("h").toFloat() / c.getInt("figure_h").toFloat()
+                    if (list.isNotEmpty()) clips["$outfit/$clip"] = Clip(list, ratio)
+                }
+            }
+        } catch (e: Exception) {
+            // no clips: the mascot simply stays a still picture
+        }
+    }
+
+    fun clipCount(outfit: String, clip: String): Int = clips["$outfit/$clip"]?.frames?.size ?: 0
+
+    /** Frame [index] of an animation, scaled so the figure itself is [figureHeight] px tall. */
+    fun clipFrame(outfit: String, clip: String, index: Int, figureHeight: Int): Bitmap? {
+        val c = clips["$outfit/$clip"] ?: return null
+        if (index < 0 || index >= c.frames.size) return null
+        return load("character/${c.frames[index]}", (figureHeight * c.ratio).roundToInt())
+    }
+
+    fun clipFrames(outfit: String, clip: String, figureHeight: Int): List<Bitmap> {
+        val out = ArrayList<Bitmap>()
+        for (i in 0 until clipCount(outfit, clip)) {
+            val b = clipFrame(outfit, clip, i, figureHeight) ?: return emptyList()
+            out.add(b)
+        }
+        return out
     }
 
     fun outfit(id: String, targetHeight: Int): Bitmap? {

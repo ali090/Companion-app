@@ -365,7 +365,14 @@ class MainActivity : Activity() {
     private fun buildBehavior(root: LinearLayout) {
         val box = section(root, "السلوك")
         switchRow(box, "تتكلم من نفسها بين فترة وفترة", prefs.chatter) { prefs.chatter = it }
+        switchRow(box, "حركة الجسم: تمشي وتلوّح وتغيّر وضعيتها حسب مزاجها", prefs.motion) { prefs.motion = it }
         switchRow(box, "وضع توفير الطاقة (حركة أخف)", prefs.lowPower) { prefs.lowPower = it }
+        box.addView(button("جرّبي المشي الآن") {
+            if (prefs.enabled) startForegroundService(Intent(this, MascotService::class.java).setAction(MascotService.ACTION_WALK))
+        })
+        box.addView(button("جرّبي التلويح الآن") {
+            if (prefs.enabled) startForegroundService(Intent(this, MascotService::class.java).setAction(MascotService.ACTION_WAVE))
+        })
         switchRow(box, "تشتغل تلقائياً بعد إعادة تشغيل الجوال", prefs.autostart) { prefs.autostart = it }
         box.addView(label("بعض الأجهزة (فيفو، شاومي، هواوي) توقف التطبيقات بالخلفية. استثنِ التطبيق من توفير البطارية حتى تبقى الشخصية.", 12f, cSub, top = 10))
         box.addView(button("استثناء من توفير البطارية") {

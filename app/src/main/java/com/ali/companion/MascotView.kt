@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sin
 
@@ -43,6 +44,12 @@ class MascotView(context: Context) : View(context) {
     var lowPower = false
     var opacity = 1f
     var swayAmount = 0.014f
+
+    /** mirror the picture (walking to the left) */
+    var flip = false
+
+    /** vertical bounce while walking, in px (0 = none) */
+    var bobPx = 0f
 
     private val density = resources.displayMetrics.density
     val headroom = (30 * density).toInt()
@@ -157,8 +164,11 @@ class MascotView(context: Context) : View(context) {
             val wt = (now - wiggleStart) / 700f
             if (wt in 0f..1f) rot += 5f * sin(wt * 30).toFloat() * (1f - wt)
 
+            if (bobPx > 0f) dy -= bobPx * abs(sin(t * 2 * PI * 2.2)).toFloat()
+
             canvas.save()
             canvas.translate(0f, dy)
+            if (flip) canvas.scale(-1f, 1f, w / 2f, h / 2f)
             canvas.scale(sx, sy, w / 2f, h)
             canvas.rotate(rot, w / 2f, h)
 

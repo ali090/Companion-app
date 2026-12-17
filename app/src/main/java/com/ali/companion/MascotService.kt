@@ -1,5 +1,7 @@
 package com.ali.companion
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
@@ -12,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.PixelFormat
@@ -32,6 +35,7 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.ImageView
@@ -42,6 +46,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.Random
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Foreground service that owns the floating mascot:
@@ -54,9 +60,11 @@ class MascotService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.ali.companion.STOP"
+        const val ACTION_WALK = "com.ali.companion.WALK"
+        const val ACTION_WAVE = "com.ali.companion.WAVE"
         private const val CHANNEL = "mascot"
         private const val NOTIF_ID = 1
-        private val WATCHED_KEYS = setOf("mode", "outfit", "sizeDp", "opacity", "lowPower", "enabled")
+        private val WATCHED_KEYS = setOf("mode", "outfit", "sizeDp", "opacity", "lowPower", "enabled", "motion")
     }
 
     private lateinit var wm: WindowManager
@@ -77,10 +85,14 @@ class MascotService : Service() {
     private var lastAutoOutfit = ""
     private var screenOn = true
     private var snapAnim: ValueAnimator? = null
+    private var clipAnim: ValueAnimator? = null
+    private var clipToken = 0
+    private var poseIdx = -1
 
     private val hideRunnable = Runnable {
         hideBubble()
         emotion = restingEmotion()
+        poseIdx = -1
         applyImage(true)
         mascot?.setTilt(0f)
     }
@@ -97,8 +109,15 @@ class MascotService : Service() {
 
     private val ambientRunnable = object : Runnable {
         override fun run() {
-            if (screenOn && !prefs.lowPower && chat == null && rnd.nextInt(3) == 0) mascot?.hop()
+            if (screenOn && !prefs.lowPower && chat == null && clipAnim == null && rnd.nextInt(3) == 0) mascot?.hop()
             h.postDelayed(this, 12_000L + rnd.nextInt(20_000))
+        }
+    }
+
+    private val motionRunnable = object : Runnable {
+        override fun run() {
+            if (screenOn && prefs.motion && !prefs.lowPower && chat == null && bubble == null) startWalk()
+            h.postDelayed(this, 40_000L + rnd.nextInt(70_000))
         }
     }
 
@@ -124,7 +143,10 @@ class MascotService : Service() {
             when (i.action) {
                 Intent.ACTION_SCREEN_OFF -> pause()
                 Intent.ACTION_SCREEN_ON -> resume()
-                Intent.ACTION_USER_PRESENT -> if (prefs.chatter) sayPair(Lines.welcomeBack())
+                Intent.ACTION_USER_PRESENT -> if (prefs.chatter) {
+                    sayPair(Lines.welcomeBack())
+                    h.postDelayed({ startWave() }, 600)
+                }
                 Intent.ACTION_BATTERY_LOW -> sayPair(Lines.batteryLow())
                 Intent.ACTION_POWER_CONNECTED -> sayPair(Lines.charging())
             }
@@ -170,10 +192,17 @@ class MascotService : Service() {
             h.removeCallbacks(idleRunnable)
             h.removeCallbacks(ambientRunnable)
             h.removeCallbacks(outfitRunnable)
+            h.removeCallbacks(motionRunnable)
+            h.postDelayed(motionRunnable, 30_000L)
             h.postDelayed(idleRunnable, 60_000L)
             h.postDelayed(ambientRunnable, 15_000L)
             h.postDelayed(outfitRunnable, 5 * 60_000L)
             sayPair(Lines.start())
+            h.postDelayed({ startWave() }, 700)
+        }
+        when (intent?.action) {
+            ACTION_WALK -> h.postDelayed({ startWalk() }, 300)
+            ACTION_WAVE -> h.postDelayed({ startWave() }, 300)
         }
         return START_STICKY
     }
@@ -220,6 +249,7 @@ class MascotService : Service() {
     }
 
     private fun pause() {
+        cancelClip()
         screenOn = false
         mascot?.running = false
         h.removeCallbacks(hideRunnable)
@@ -270,8 +300,31 @@ class MascotService : Service() {
         return if (hr >= 23 || hr < 5) Emotion.SLEEPY else Emotion.NEUTRAL
     }
 
-    private fun loadCurrent(hpx: Int) =
-        if (prefs.mode == "bust") pack.bust(emotion, hpx) else pack.outfit(currentOutfitId(), hpx)
+    private fun loadCurrent(hpx: Int): Bitmap? {
+        if (prefs.mode == "bust") return pack.bust(emotion, hpx)
+        val id = currentOutfitId()
+        if (poseIdx >= 0) {
+            val p = pack.clipFrame(id, "tsundere", poseIdx, hpx)
+            if (p != null) return p
+        }
+        return pack.outfit(id, hpx)
+    }
+
+    /** Full-body pose (one of the 8 tsundere frames) that fits the emotion, or -1 for the plain standing picture. */
+    private fun pickPose(e: Emotion): Int {
+        if (!prefs.motion || prefs.mode != "full") return -1
+        val options = when (e) {
+            Emotion.TEASING -> intArrayOf(0)
+            Emotion.ANGRY -> intArrayOf(1, 6)
+            Emotion.ANNOYED -> intArrayOf(2, 5)
+            Emotion.SURPRISED, Emotion.CONFUSED -> intArrayOf(3)
+            Emotion.SHY, Emotion.EMBARRASSED -> intArrayOf(4)
+            Emotion.HAPPY, Emotion.GENTLE_SMILE, Emotion.LAUGHING -> intArrayOf(7)
+            else -> return -1
+        }
+        val i = options[rnd.nextInt(options.size)]
+        return if (i < pack.clipCount(currentOutfitId(), "tsundere")) i else -1
+    }
 
     // ---------------------------------------------------------------- mascot window
 
@@ -316,25 +369,36 @@ class MascotService : Service() {
         mascotLp = null
     }
 
+    /** Resizes the window around the character: keeps a screen edge if it sits on one, else keeps the centre. */
+    private fun resizeWindow(newW: Int) {
+        val m = mascot ?: return
+        val lp = mascotLp ?: return
+        if (newW == lp.width) return
+        val (sw, _) = screen()
+        val maxX = (sw - newW).coerceAtLeast(0)
+        val nx = when {
+            lp.x <= 2 -> 0
+            lp.x + lp.width >= sw - 2 -> maxX
+            else -> lp.x + (lp.width - newW) / 2
+        }
+        lp.x = nx.coerceIn(0, maxX)
+        lp.width = newW
+        try { wm.updateViewLayout(m, lp) } catch (e: Exception) { /* detached */ }
+        positionBubble()
+    }
+
     /** Swaps the picture; resizes the window when the new picture has a different width. */
     private fun applyImage(animate: Boolean) {
         val m = mascot ?: return
-        val lp = mascotLp ?: return
+        if (clipAnim != null) return   // an animation owns the picture until it ends
         val b = loadCurrent(charHeightPx()) ?: return
-        val newW = b.width + dp(20)
-        if (newW != lp.width) {
-            val (sw, _) = screen()
-            val onRight = lp.x + lp.width / 2 > sw / 2
-            if (onRight) lp.x += lp.width - newW
-            lp.width = newW
-            lp.x = lp.x.coerceIn(0, (sw - newW).coerceAtLeast(0))
-            try { wm.updateViewLayout(m, lp) } catch (e: Exception) { /* detached */ }
-            positionBubble()
-        }
+        resizeWindow(b.width + dp(20))
         m.setImage(b, animate)
     }
 
     private fun onPrefsChanged() {
+        cancelClip()
+        if (!prefs.motion) poseIdx = -1
         if (!prefs.enabled) {
             stopSelf()
             return
@@ -376,6 +440,7 @@ class MascotService : Service() {
 
     private val mascotListener = object : MascotView.Listener {
         override fun onDown() {
+            cancelClip()
             val lp = mascotLp ?: return
             snapAnim?.cancel()
             startX = lp.x
@@ -402,6 +467,7 @@ class MascotService : Service() {
                 return
             }
             sayPair(Lines.tap())
+            if (rnd.nextInt(4) == 0) h.postDelayed({ startWave() }, 250)
         }
 
         override fun onLongPress() {
@@ -441,7 +507,9 @@ class MascotService : Service() {
 
     private fun say(e: Emotion, text: String, persist: Boolean = false) {
         val m = mascot ?: return
+        cancelClip()
         emotion = e
+        poseIdx = pickPose(e)
         applyImage(true)
         m.fx(e.fx)
         when (e) {
@@ -548,10 +616,127 @@ class MascotService : Service() {
         bubbleLp = null
     }
 
+    // ---------------------------------------------------------------- body motion (walk / wave)
+
+    private fun motionOk(clip: String): Boolean =
+        prefs.motion && prefs.mode == "full" && screenOn && chat == null && clipAnim == null &&
+            pack.clipCount(currentOutfitId(), clip) > 1
+
+    /** Walks a short way along the screen (frames face right; mirrored when going left). */
+    private fun startWalk() {
+        if (!motionOk("walk")) return
+        val outfit = currentOutfitId()
+        val hpx = charHeightPx()
+        val token = ++clipToken
+        Thread {
+            val frames = pack.clipFrames(outfit, "walk", hpx)
+            h.post {
+                if (token != clipToken || clipAnim != null || frames.isEmpty()) return@post
+                val lp = mascotLp ?: return@post
+                val (sw, _) = screen()
+                val maxX = (sw - (frames[0].width + dp(20))).coerceAtLeast(0)
+                val goRight = when {
+                    lp.x < maxX * 3 / 10 -> true
+                    lp.x > maxX * 7 / 10 -> false
+                    else -> rnd.nextBoolean()
+                }
+                val n = frames.size
+                val period = 2 * (n - 1)
+                val cycleSec = 1.1f                              // one full step cycle
+                val fps = (period / cycleSec).coerceIn(4f, 12f)
+                val speed = hpx * 0.45f / cycleSec               // px per second
+                val seconds = 1.5f + rnd.nextFloat() * 2.5f
+                val dist = (speed * seconds).roundToInt()
+                playClip(frames, fps, (seconds * 1000).toLong(), if (goRight) dist else -dist)
+            }
+        }.start()
+    }
+
+    private fun startWave() {
+        if (!motionOk("wave")) return
+        val outfit = currentOutfitId()
+        val hpx = charHeightPx()
+        val token = ++clipToken
+        Thread {
+            val frames = pack.clipFrames(outfit, "wave", hpx)
+            h.post {
+                if (token != clipToken || clipAnim != null || frames.isEmpty()) return@post
+                val period = 2 * (frames.size - 1)
+                playClip(frames, 8f, (2000L * period / 8L).coerceAtLeast(1500L), 0)
+            }
+        }.start()
+    }
+
+    /** Plays [frames] back and forth. [move] > 0 walks right, < 0 walks left, 0 stays put. */
+    private fun playClip(frames: List<Bitmap>, fps: Float, durationMs: Long, move: Int) {
+        val m = mascot ?: return
+        val lp = mascotLp ?: return
+        if (frames.isEmpty()) return
+        snapAnim?.cancel()
+        resizeWindow(frames[0].width + dp(20))
+        val (sw, _) = screen()
+        val startX = lp.x
+        val targetX = if (move == 0) startX else (startX + move).coerceIn(0, (sw - lp.width).coerceAtLeast(0))
+        m.flip = targetX < startX
+        m.swayAmount = 0.004f
+        m.bobPx = if (move != 0) dp(2).toFloat() else 0f
+        m.setImage(frames[0], false)
+
+        val n = frames.size
+        val period = if (n > 1) 2 * (n - 1) else 1
+        var shown = 0
+        val a = ValueAnimator.ofFloat(0f, 1f)
+        a.duration = durationMs
+        a.interpolator = LinearInterpolator()
+        a.addUpdateListener { va ->
+            val step = ((va.currentPlayTime * fps / 1000f).toInt()) % period
+            val idx = if (step < n) step else period - step
+            if (idx != shown) {
+                shown = idx
+                m.setImage(frames[idx], false)
+            }
+            if (targetX != startX) {
+                lp.x = startX + ((targetX - startX) * va.animatedFraction).toInt()
+                try { wm.updateViewLayout(m, lp) } catch (e: Exception) { /* detached */ }
+                positionBubble()
+            }
+        }
+        a.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (clipAnim === a) endClip()
+            }
+        })
+        clipAnim = a
+        a.start()
+    }
+
+    /** Back to the standing picture (called when an animation ends or is interrupted). */
+    private fun endClip() {
+        clipAnim = null
+        val m = mascot ?: return
+        m.flip = false
+        m.bobPx = 0f
+        m.swayAmount = if (prefs.mode == "bust") 0.02f else 0.014f
+        applyImage(false)
+        mascotLp?.let {
+            prefs.posX = it.x
+            prefs.posY = it.y
+        }
+    }
+
+    private fun cancelClip() {
+        clipToken++
+        val a = clipAnim ?: return
+        clipAnim = null
+        a.cancel()
+        endClip()
+    }
+
     // ---------------------------------------------------------------- chat
 
     private fun openChat() {
         if (chat != null) return
+        cancelClip()
         hideBubble()
         h.removeCallbacks(hideRunnable)
 

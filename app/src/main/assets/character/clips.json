@@ -1,0 +1,383 @@
+{
+ "primary": {
+  "walk": {
+   "frames": [
+    "clips/primary/walk_0.webp",
+    "clips/primary/walk_1.webp",
+    "clips/primary/walk_2.webp",
+    "clips/primary/walk_3.webp",
+    "clips/primary/walk_4.webp",
+    "clips/primary/walk_5.webp"
+   ],
+   "w": 358,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "wave": {
+   "frames": [
+    "clips/primary/wave_0.webp",
+    "clips/primary/wave_1.webp",
+    "clips/primary/wave_2.webp",
+    "clips/primary/wave_3.webp",
+    "clips/primary/wave_4.webp",
+    "clips/primary/wave_5.webp",
+    "clips/primary/wave_6.webp",
+    "clips/primary/wave_7.webp"
+   ],
+   "w": 317,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "tsundere": {
+   "frames": [
+    "clips/primary/tsundere_0.webp",
+    "clips/primary/tsundere_1.webp",
+    "clips/primary/tsundere_2.webp",
+    "clips/primary/tsundere_3.webp",
+    "clips/primary/tsundere_4.webp",
+    "clips/primary/tsundere_5.webp",
+    "clips/primary/tsundere_6.webp",
+    "clips/primary/tsundere_7.webp"
+   ],
+   "w": 317,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  }
+ },
+ "casual": {
+  "walk": {
+   "frames": [
+    "clips/casual/walk_0.webp",
+    "clips/casual/walk_1.webp",
+    "clips/casual/walk_2.webp",
+    "clips/casual/walk_3.webp",
+    "clips/casual/walk_4.webp",
+    "clips/casual/walk_5.webp",
+    "clips/casual/walk_6.webp"
+   ],
+   "w": 316,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "wave": {
+   "frames": [
+    "clips/casual/wave_0.webp",
+    "clips/casual/wave_1.webp",
+    "clips/casual/wave_2.webp",
+    "clips/casual/wave_3.webp",
+    "clips/casual/wave_4.webp",
+    "clips/casual/wave_5.webp",
+    "clips/casual/wave_6.webp",
+    "clips/casual/wave_7.webp"
+   ],
+   "w": 260,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "tsundere": {
+   "frames": [
+    "clips/casual/tsundere_0.webp",
+    "clips/casual/tsundere_1.webp",
+    "clips/casual/tsundere_2.webp",
+    "clips/casual/tsundere_3.webp",
+    "clips/casual/tsundere_4.webp",
+    "clips/casual/tsundere_5.webp",
+    "clips/casual/tsundere_6.webp",
+    "clips/casual/tsundere_7.webp"
+   ],
+   "w": 212,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  }
+ },
+ "home": {
+  "walk": {
+   "frames": [
+    "clips/home/walk_0.webp",
+    "clips/home/walk_1.webp",
+    "clips/home/walk_2.webp",
+    "clips/home/walk_3.webp",
+    "clips/home/walk_4.webp"
+   ],
+   "w": 323,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "wave": {
+   "frames": [
+    "clips/home/wave_0.webp",
+    "clips/home/wave_1.webp",
+    "clips/home/wave_2.webp",
+    "clips/home/wave_3.webp",
+    "clips/home/wave_4.webp",
+    "clips/home/wave_5.webp",
+    "clips/home/wave_6.webp",
+    "clips/home/wave_7.webp"
+   ],
+   "w": 259,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "tsundere": {
+   "frames": [
+    "clips/home/tsundere_0.webp",
+    "clips/home/tsundere_1.webp",
+    "clips/home/tsundere_2.webp",
+    "clips/home/tsundere_3.webp",
+    "clips/home/tsundere_4.webp",
+    "clips/home/tsundere_5.webp",
+    "clips/home/tsundere_6.webp",
+    "clips/home/tsundere_7.webp"
+   ],
+   "w": 187,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  }
+ },
+ "winter": {
+  "walk": {
+   "frames": [
+    "clips/winter/walk_0.webp",
+    "clips/winter/walk_1.webp",
+    "clips/winter/walk_2.webp"
+   ],
+   "w": 289,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "wave": {
+   "frames": [
+    "clips/winter/wave_0.webp",
+    "clips/winter/wave_1.webp",
+    "clips/winter/wave_2.webp",
+    "clips/winter/wave_3.webp",
+    "clips/winter/wave_4.webp",
+    "clips/winter/wave_5.webp",
+    "clips/winter/wave_6.webp",
+    "clips/winter/wave_7.webp"
+   ],
+   "w": 256,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "tsundere": {
+   "frames": [
+    "clips/winter/tsundere_0.webp",
+    "clips/winter/tsundere_1.webp",
+    "clips/winter/tsundere_2.webp",
+    "clips/winter/tsundere_3.webp",
+    "clips/winter/tsundere_4.webp",
+    "clips/winter/tsundere_5.webp",
+    "clips/winter/tsundere_6.webp",
+    "clips/winter/tsundere_7.webp"
+   ],
+   "w": 212,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  }
+ },
+ "formal": {
+  "walk": {
+   "frames": [
+    "clips/formal/walk_0.webp",
+    "clips/formal/walk_1.webp",
+    "clips/formal/walk_2.webp",
+    "clips/formal/walk_3.webp",
+    "clips/formal/walk_4.webp",
+    "clips/formal/walk_5.webp",
+    "clips/formal/walk_6.webp"
+   ],
+   "w": 358,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "wave": {
+   "frames": [
+    "clips/formal/wave_0.webp",
+    "clips/formal/wave_1.webp",
+    "clips/formal/wave_2.webp",
+    "clips/formal/wave_3.webp",
+    "clips/formal/wave_4.webp",
+    "clips/formal/wave_5.webp",
+    "clips/formal/wave_6.webp",
+    "clips/formal/wave_7.webp"
+   ],
+   "w": 328,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "tsundere": {
+   "frames": [
+    "clips/formal/tsundere_0.webp",
+    "clips/formal/tsundere_1.webp",
+    "clips/formal/tsundere_2.webp",
+    "clips/formal/tsundere_3.webp",
+    "clips/formal/tsundere_4.webp",
+    "clips/formal/tsundere_5.webp",
+    "clips/formal/tsundere_6.webp",
+    "clips/formal/tsundere_7.webp"
+   ],
+   "w": 368,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  }
+ },
+ "sleepwear": {
+  "walk": {
+   "frames": [
+    "clips/sleepwear/walk_0.webp",
+    "clips/sleepwear/walk_1.webp",
+    "clips/sleepwear/walk_2.webp",
+    "clips/sleepwear/walk_3.webp"
+   ],
+   "w": 340,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "wave": {
+   "frames": [
+    "clips/sleepwear/wave_0.webp",
+    "clips/sleepwear/wave_1.webp",
+    "clips/sleepwear/wave_2.webp",
+    "clips/sleepwear/wave_3.webp",
+    "clips/sleepwear/wave_4.webp",
+    "clips/sleepwear/wave_5.webp",
+    "clips/sleepwear/wave_6.webp",
+    "clips/sleepwear/wave_7.webp"
+   ],
+   "w": 272,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "tsundere": {
+   "frames": [
+    "clips/sleepwear/tsundere_0.webp",
+    "clips/sleepwear/tsundere_1.webp",
+    "clips/sleepwear/tsundere_2.webp",
+    "clips/sleepwear/tsundere_3.webp",
+    "clips/sleepwear/tsundere_4.webp",
+    "clips/sleepwear/tsundere_5.webp",
+    "clips/sleepwear/tsundere_6.webp",
+    "clips/sleepwear/tsundere_7.webp"
+   ],
+   "w": 240,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  }
+ },
+ "summer": {
+  "walk": {
+   "frames": [
+    "clips/summer/walk_0.webp",
+    "clips/summer/walk_1.webp",
+    "clips/summer/walk_2.webp",
+    "clips/summer/walk_3.webp",
+    "clips/summer/walk_4.webp",
+    "clips/summer/walk_5.webp",
+    "clips/summer/walk_6.webp"
+   ],
+   "w": 286,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "wave": {
+   "frames": [
+    "clips/summer/wave_0.webp",
+    "clips/summer/wave_1.webp",
+    "clips/summer/wave_2.webp",
+    "clips/summer/wave_3.webp",
+    "clips/summer/wave_4.webp",
+    "clips/summer/wave_5.webp",
+    "clips/summer/wave_6.webp",
+    "clips/summer/wave_7.webp"
+   ],
+   "w": 242,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "tsundere": {
+   "frames": [
+    "clips/summer/tsundere_0.webp",
+    "clips/summer/tsundere_1.webp",
+    "clips/summer/tsundere_2.webp",
+    "clips/summer/tsundere_3.webp",
+    "clips/summer/tsundere_4.webp",
+    "clips/summer/tsundere_5.webp",
+    "clips/summer/tsundere_6.webp",
+    "clips/summer/tsundere_7.webp"
+   ],
+   "w": 184,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  }
+ },
+ "special": {
+  "walk": {
+   "frames": [
+    "clips/special/walk_0.webp",
+    "clips/special/walk_1.webp",
+    "clips/special/walk_2.webp",
+    "clips/special/walk_3.webp",
+    "clips/special/walk_4.webp",
+    "clips/special/walk_5.webp"
+   ],
+   "w": 365,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "wave": {
+   "frames": [
+    "clips/special/wave_0.webp",
+    "clips/special/wave_1.webp",
+    "clips/special/wave_2.webp",
+    "clips/special/wave_3.webp",
+    "clips/special/wave_4.webp",
+    "clips/special/wave_5.webp",
+    "clips/special/wave_6.webp",
+    "clips/special/wave_7.webp"
+   ],
+   "w": 290,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  },
+  "tsundere": {
+   "frames": [
+    "clips/special/tsundere_0.webp",
+    "clips/special/tsundere_1.webp",
+    "clips/special/tsundere_2.webp",
+    "clips/special/tsundere_3.webp",
+    "clips/special/tsundere_4.webp",
+    "clips/special/tsundere_5.webp",
+    "clips/special/tsundere_6.webp",
+    "clips/special/tsundere_7.webp"
+   ],
+   "w": 271,
+   "h": 572,
+   "figure_h": 560,
+   "pad": 6
+  }
+ }
+}
