@@ -2,6 +2,7 @@ package com.ali.companion
 
 import android.Manifest
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.SpeechRecognizer
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -406,6 +408,14 @@ class MainActivity : Activity() {
         })
 
         box.addView(label("للمحادثة بصوتك (زر 🎤 بنافذة الكتابة)", 14f, cAccent, bold = true, top = 18))
+        val micOk = SpeechRecognizer.isRecognitionAvailable(this)
+        box.addView(
+            label(
+                if (micOk) "خدمة التعرف على الصوت: متوفرة في جوالك."
+                else "خدمة التعرف على الصوت: غير متوفرة في جوالك (الأجهزة بدون خدمات جوجل، مثل هواوي، ما فيها). استخدم الكتابة.",
+                12f, if (micOk) cSub else Color.parseColor("#FFB3B3"), top = 4
+            )
+        )
         box.addView(button("السماح بالميكروفون") {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
         })
@@ -437,6 +447,8 @@ class MainActivity : Activity() {
         switchRow(box, "تتكلم من نفسها بين فترة وفترة", prefs.chatter) { prefs.chatter = it }
         switchRow(box, "حركة الجسم: تمشي وتلوّح وتغيّر وضعيتها حسب مزاجها", prefs.motion) { prefs.motion = it }
         switchRow(box, "وضع توفير الطاقة (حركة أخف)", prefs.lowPower) { prefs.lowPower = it }
+        switchRow(box, "تختفي بالوضع الأفقي (فيديو وألعاب)", prefs.hideLandscape) { prefs.hideLandscape = it }
+        box.addView(label("مستوى القرب بينكما: ${Lines.closenessName(prefs.closeness())}. يزيد بالتفاعل (لمس ومحادثة) ويغيّر أسلوبها معك.", 12f, cSub, top = 6))
         box.addView(button("جرّبي المشي الآن") {
             if (prefs.enabled) startForegroundService(Intent(this, MascotService::class.java).setAction(MascotService.ACTION_WALK))
         })
@@ -444,7 +456,25 @@ class MainActivity : Activity() {
             if (prefs.enabled) startForegroundService(Intent(this, MascotService::class.java).setAction(MascotService.ACTION_WAVE))
         })
         switchRow(box, "تشتغل تلقائياً بعد إعادة تشغيل الجوال", prefs.autostart) { prefs.autostart = it }
-        box.addView(label("بعض الأجهزة (فيفو، شاومي، هواوي) توقف التطبيقات بالخلفية. استثنِ التطبيق من توفير البطارية حتى تبقى الشخصية.", 12f, cSub, top = 10))
+        val huawei = Build.MANUFACTURER.equals("huawei", true) || Build.MANUFACTURER.equals("honor", true)
+        box.addView(
+            label(
+                if (huawei) "جوالك هواوي: النظام يقتل التطبيقات بالخلفية بقوة. اتبع الخطوات التالية حتى تبقى الشخصية:"
+                else "بعض الأجهزة (فيفو، شاومي، هواوي) توقف التطبيقات بالخلفية. استثنِ التطبيق من توفير البطارية حتى تبقى الشخصية.",
+                12f, cSub, top = 10
+            )
+        )
+        if (huawei) {
+            box.addView(
+                label(
+                    "1) اضغط الزر أدناه، ثم ابحث عن التطبيق وفعّل «التشغيل التلقائي» و«التشغيل الثانوي» و«التشغيل بالخلفية».\n" +
+                        "2) من نافذة التطبيقات الأخيرة اسحب بطاقة التطبيق لأسفل حتى يظهر قفل 🔒، وهذا يمنع إغلاقه.\n" +
+                        "3) من الإعدادات ← التطبيقات ← وصول خاص ← العرض فوق التطبيقات الأخرى، تأكد أنه مفعّل.",
+                    12f, Color.WHITE, top = 4
+                )
+            )
+            box.addView(button("إعدادات التشغيل التلقائي (هواوي)") { openHuaweiLaunch() })
+        }
         box.addView(button("استثناء من توفير البطارية") {
             try {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
@@ -452,7 +482,33 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
         })
+        box.addView(button("تفاصيل التطبيق في النظام") {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        })
         box.addView(label("تلميح: اسحب الشخصية لتحريكها وستلتصق بحافة الشاشة. لمسة = تتفاعل، ضغطة مطولة = محادثة.", 12f, cSub, top = 12))
+    }
+
+    /** Huawei/Honor hide the auto-launch list in different places by version, so try each known screen. */
+    private fun openHuaweiLaunch() {
+        val targets = listOf(
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity")
+        )
+        for (c in targets) {
+            try {
+                startActivity(Intent().setComponent(c))
+                return
+            } catch (e: Exception) {
+                // this screen does not exist on this version
+            }
+        }
+        toast("ما قدرت أفتحها مباشرة. افتح الإعدادات ← البطارية ← تشغيل التطبيقات، واختر التطبيق ← إدارة يدوية.")
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        } catch (e: Exception) {
+            // nothing more to try
+        }
     }
 
     companion object {

@@ -163,6 +163,16 @@ class AiClient(private val prefs: Prefs) {
             .replace("{emotions}", Emotion.keysCsv)
         val sb = StringBuilder(p)
         if (context.isNotBlank()) sb.append("\n\nمعلومات الآن: ").append(context)
+        sb.append("\n\nمستوى القرب بينكما: ").append(
+            when (prefs.closeness()) {
+                0 -> "ما زلتما تتعارفان، كوني مهذبة وخجولة شوي."
+                1 -> "أصدقاء، كوني ودودة وتمزحين معه."
+                else -> "مقرّبان، كوني دافئة وعفوية وتدلّعين بحدود اللطافة."
+            }
+        )
+        if (prefs.firstChatToday()) {
+            sb.append("\nهذا أول كلام بينكما اليوم: رحّبي به. وإذا عندك معلومة محفوظة عن شي كان مقبل عليه (امتحان، موعد، سفر) اسأليه عنه بشكل طبيعي وبدون تكرار.")
+        }
         val facts = prefs.memory()
         if (prefs.cloudMemory && facts.isNotEmpty()) {
             sb.append("\n\nما تعرفينه عن المستخدم من قبل (استخدميه بشكل طبيعي، ولا تكرري كل شيء في كل رد):\n")

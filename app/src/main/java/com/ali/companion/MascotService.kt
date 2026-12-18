@@ -28,6 +28,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
@@ -70,7 +71,7 @@ class MascotService : Service() {
         const val ACTION_WAVE = "com.ali.companion.WAVE"
         private const val CHANNEL = "mascot"
         private const val NOTIF_ID = 1
-        private val WATCHED_KEYS = setOf("mode", "outfit", "sizeDp", "opacity", "lowPower", "enabled", "motion")
+        private val WATCHED_KEYS = setOf("mode", "outfit", "sizeDp", "opacity", "lowPower", "enabled", "motion", "hideLandscape")
     }
 
     private lateinit var wm: WindowManager
@@ -81,6 +82,9 @@ class MascotService : Service() {
     private val h = Handler(Looper.getMainLooper())
     private val rnd = Random()
 
+    private var lastTapAt = 0L
+    private var tapStreak = 0
+    private var hiddenByRotation = false
     private var mascot: MascotView? = null
     private var mascotLp: WindowManager.LayoutParams? = null
     private var bubble: View? = null
@@ -157,6 +161,9 @@ class MascotService : Service() {
                 }
                 Intent.ACTION_BATTERY_LOW -> sayPair(Lines.batteryLow())
                 Intent.ACTION_POWER_CONNECTED -> sayPair(Lines.charging())
+                Intent.ACTION_HEADSET_PLUG -> if (prefs.chatter && i.hasExtra("state") && !isInitialStickyBroadcast) {
+                    sayPair(Lines.headphones(i.getIntExtra("state", 0) == 1))
+                }
             }
         }
     }
@@ -164,6 +171,27 @@ class MascotService : Service() {
     // ---------------------------------------------------------------- lifecycle
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOrientation(newConfig.orientation)
+    }
+
+    /** In landscape (videos, games) she hides so she never covers anything. */
+    private fun applyOrientation(orientation: Int) {
+        val hide = prefs.hideLandscape && orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (hide == hiddenByRotation) return
+        hiddenByRotation = hide
+        if (hide) {
+            cancelClip()
+            voiceBox?.stop()
+            hideBubble()
+            mascot?.visibility = View.GONE
+        } else {
+            mascot?.visibility = View.VISIBLE
+            h.postDelayed({ snapToEdge() }, 200)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -179,6 +207,7 @@ class MascotService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_BATTERY_LOW)
             addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_HEADSET_PLUG)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(rx, f)
@@ -371,6 +400,7 @@ class MascotService : Service() {
             wm.addView(view, lp)
             mascot = view
             mascotLp = lp
+            applyOrientation(resources.configuration.orientation)
         } catch (e: Exception) {
             stopSelf()
         }
@@ -417,6 +447,7 @@ class MascotService : Service() {
             return
         }
         val m = mascot ?: return
+        applyOrientation(resources.configuration.orientation)
         m.opacity = prefs.opacity / 100f
         m.lowPower = prefs.lowPower
         // size/mode changes need a fresh window
@@ -479,8 +510,20 @@ class MascotService : Service() {
                 closeChat()
                 return
             }
-            sayPair(Lines.tap(), "tap")
-            if (rnd.nextInt(4) == 0) h.postDelayed({ startWave() }, 250)
+            val now = SystemClock.uptimeMillis()
+            if (now - lastTapAt > 6000) tapStreak = 0
+            lastTapAt = now
+            tapStreak++
+            if (tapStreak <= 3) prefs.addAffection(1)
+            val level = prefs.closeness()
+            val head = (mascot?.tapFrac ?: 0.5f) < 0.3f
+            val pair = when {
+                tapStreak >= 6 -> Lines.tapSpam()
+                head -> Lines.tapHead(level)
+                else -> Lines.tapBody(level)
+            }
+            sayPair(pair, "tap")
+            if (tapStreak < 6 && rnd.nextInt(4) == 0) h.postDelayed({ startWave() }, 250)
         }
 
         override fun onLongPress() {
@@ -532,6 +575,7 @@ class MascotService : Service() {
         clip: String? = null, clipChance: Int = 100
     ) {
         val m = mascot ?: return
+        if (hiddenByRotation) return
         voiceBox?.stop()
         cancelClip()
         emotion = e
@@ -665,7 +709,7 @@ class MascotService : Service() {
     // ---------------------------------------------------------------- body motion (walk / wave)
 
     private fun motionOk(clip: String): Boolean =
-        prefs.motion && prefs.mode == "full" && screenOn && chat == null && clipAnim == null &&
+        prefs.motion && prefs.mode == "full" && !hiddenByRotation && screenOn && chat == null && clipAnim == null &&
             pack.clipCount(currentOutfitId(), clip) > 1
 
     /** Walks a short way along the screen (frames face right; mirrored when going left). */
@@ -878,7 +922,7 @@ class MascotService : Service() {
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            input.hint = "جوالك ما فيه خدمة تعرّف على الصوت"
+            input.hint = "جوالك ما فيه خدمة تعرّف على الصوت (بدون خدمات جوجل). اكتب بالكيبورد"
             return
         }
         voiceBox?.stop()
@@ -949,6 +993,8 @@ class MascotService : Service() {
             result.onSuccess { r ->
                 prefs.addHistory("user", text)
                 prefs.addHistory("assistant", r.text)
+                prefs.addAffection(3)
+                prefs.markChatToday()
                 say(r.emotion, r.text, clipChance = 35)
                 r.remember?.let { ai.remember(it) }
             }.onFailure { err ->

@@ -90,6 +90,8 @@ class MascotView(context: Context) : View(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val handler = Handler(Looper.getMainLooper())
     private var downX = 0f
+    /** where the last touch started on the character: 0 = top of the head, 1 = feet */
+    var tapFrac = 0.5f
     private var downY = 0f
     private var moved = false
     private var longFired = false
@@ -239,6 +241,7 @@ class MascotView(context: Context) : View(context) {
                 val l = (width - b.width) / 2f
                 val tp = (height - b.height).toFloat()
                 if (e.x < l || e.x > l + b.width || e.y < tp || e.y > height.toFloat()) return false
+                tapFrac = ((e.y - tp) / b.height.toFloat()).coerceIn(0f, 1f)
                 downX = e.rawX
                 downY = e.rawY
                 moved = false

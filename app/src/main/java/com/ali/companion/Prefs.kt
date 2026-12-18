@@ -54,6 +54,37 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putBoolean("chatter", v).apply() }
 
     /** body motion: walking around, waving, full-body poses that follow the emotion */
+    /** hide the mascot in landscape (videos, games) so it never covers them */
+    var hideLandscape: Boolean
+        get() = sp.getBoolean("hideLandscape", true)
+        set(v) { sp.edit().putBoolean("hideLandscape", v).apply() }
+
+    // ---- closeness: grows slowly with use (at most 30 points a day), changes how she talks
+    var affection: Int
+        get() = sp.getInt("affection", 0)
+        private set(v) { sp.edit().putInt("affection", v).apply() }
+
+    private fun today(): Long = System.currentTimeMillis() / 86_400_000L
+
+    fun addAffection(n: Int) {
+        val day = today()
+        var used = if (sp.getLong("affDay", -1) == day) sp.getInt("affToday", 0) else 0
+        val gain = n.coerceAtMost(30 - used)
+        if (gain <= 0) return
+        used += gain
+        sp.edit().putLong("affDay", day).putInt("affToday", used).putInt("affection", affection + gain).apply()
+    }
+
+    /** 0 = just getting to know each other, 1 = friends, 2 = close */
+    fun closeness(): Int = when {
+        affection < 40 -> 0
+        affection < 150 -> 1
+        else -> 2
+    }
+
+    fun firstChatToday(): Boolean = sp.getLong("chatDay", -1) != today()
+    fun markChatToday() { sp.edit().putLong("chatDay", today()).apply() }
+
     var motion: Boolean
         get() = sp.getBoolean("motion", true)
         set(v) { sp.edit().putBoolean("motion", v).apply() }
