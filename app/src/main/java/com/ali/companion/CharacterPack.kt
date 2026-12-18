@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
  * To use a different character, replace the files and edit pack.json. No code changes needed.
  */
 class CharacterPack(private val context: Context) {
-    data class Outfit(val id: String, val label: String, val file: String)
+    data class Outfit(val id: String, val label: String, val file: String, val blink: String? = null)
 
     /** One animation of one outfit: frame files plus the canvas/figure height ratio. */
     private class Clip(val frames: List<String>, val ratio: Float, val loop: Boolean)
@@ -32,7 +32,7 @@ class CharacterPack(private val context: Context) {
             val arr = JSONObject(text).getJSONArray("outfits")
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                outfits.add(Outfit(o.getString("id"), o.optString("label", o.getString("id")), o.getString("file")))
+                outfits.add(Outfit(o.getString("id"), o.optString("label", o.getString("id")), o.getString("file"), o.optString("blink", "").ifEmpty { null }))
             }
         } catch (e: Exception) {
             // keep going with an empty outfit list; bust mode still works
@@ -81,6 +81,13 @@ class CharacterPack(private val context: Context) {
     fun outfit(id: String, targetHeight: Int): Bitmap? {
         val o = outfits.firstOrNull { it.id == id } ?: outfits.firstOrNull() ?: return null
         return load("character/${o.file}", targetHeight)
+    }
+
+    /** The standing picture with closed eyes (same size as [outfit]); null when the pack has none. */
+    fun outfitBlink(id: String, targetHeight: Int): Bitmap? {
+        val o = outfits.firstOrNull { it.id == id } ?: outfits.firstOrNull() ?: return null
+        val f = o.blink ?: return null
+        return load("character/$f", targetHeight)
     }
 
     fun bust(e: Emotion, targetHeight: Int): Bitmap? = load("character/busts/${e.key}.webp", targetHeight)

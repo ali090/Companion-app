@@ -126,6 +126,13 @@ class MascotService : Service() {
         }
     }
 
+    private val blinkRunnable = object : Runnable {
+        override fun run() {
+            blink()
+            h.postDelayed(this, 3200L + rnd.nextInt(3800))
+        }
+    }
+
     private val motionRunnable = object : Runnable {
         override fun run() {
             if (screenOn && prefs.motion && !prefs.lowPower && chat == null && bubble == null) startWalk()
@@ -232,6 +239,8 @@ class MascotService : Service() {
             h.removeCallbacks(outfitRunnable)
             h.removeCallbacks(motionRunnable)
             h.postDelayed(motionRunnable, 30_000L)
+            h.removeCallbacks(blinkRunnable)
+            h.postDelayed(blinkRunnable, 2500L)
             h.postDelayed(idleRunnable, 60_000L)
             h.postDelayed(ambientRunnable, 15_000L)
             h.postDelayed(outfitRunnable, 5 * 60_000L)
@@ -431,6 +440,16 @@ class MascotService : Service() {
     }
 
     /** Swaps the picture; resizes the window when the new picture has a different width. */
+    /** A quick blink: swaps in the closed-eyes picture for a moment. Only while she stands still. */
+    private fun blink() {
+        val m = mascot ?: return
+        if (prefs.mode != "full" || poseIdx >= 0 || clipAnim != null || !screenOn || hiddenByRotation) return
+        val b = pack.outfitBlink(currentOutfitId(), charHeightPx()) ?: return
+        m.setImage(b, false)
+        h.postDelayed({ if (clipAnim == null) applyImage(false) }, 140)
+        if (rnd.nextInt(100) < 15) h.postDelayed({ blink() }, 330)
+    }
+
     private fun applyImage(animate: Boolean) {
         val m = mascot ?: return
         if (clipAnim != null) return   // an animation owns the picture until it ends
