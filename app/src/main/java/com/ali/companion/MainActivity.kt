@@ -389,16 +389,6 @@ class MainActivity : Activity() {
         })
 
         box.addView(label("الصوت", 14f, cAccent, bold = true, top = 18))
-        box.addView(label("ردودها الجديدة بالعربي في الفقاعة، وتُنطق نسخة يابانية منها بصوت الجوال (ليس صوت شخصية حقيقية).", 12f, cSub, top = 2))
-        switchRow(box, "صوت ياباني لردود المحادثة", prefs.voiceJa) { prefs.voiceJa = it }
-        box.addView(button("اختبار الصوت الياباني") {
-            voiceTest?.shutdown()
-            voiceTest = Voice(this, prefs).also { v ->
-                v.onProblem = { msg -> toast(msg) }
-                v.speakJapanese("こんにちは。今日も一緒にがんばろうね。")
-            }
-        })
-
         box.addView(label("مقاطع صوت من ملفاتك الخاصة (مجلد في جوالك، أسماء الملفات مثل angry_1.ogg أو tap_2.mp3)", 12f, cSub, top = 14))
         folderInfo = label(folderText(), 12f, Color.WHITE, top = 4)
         box.addView(folderInfo)

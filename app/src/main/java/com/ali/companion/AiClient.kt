@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
  * (Gemini, Cloudflare Workers AI, Groq, OpenRouter, ...). No libraries needed.
  */
 class AiClient(private val prefs: Prefs) {
-    data class Reply(val text: String, val emotion: Emotion, val ja: String? = null, val remember: String? = null)
+    data class Reply(val text: String, val emotion: Emotion, val remember: String? = null)
 
     class AiException(message: String) : IOException(message)
 
@@ -169,9 +169,6 @@ class AiClient(private val prefs: Prefs) {
             facts.take(40).forEach { sb.append("- ").append(it).append('\n') }
         }
         val extra = ArrayList<String>()
-        if (prefs.voiceJa) {
-            extra.add("أضيفي إلى الـJSON حقل \"ja\": نفس ردك بالياباني، جملة أو جملتان قصيرتان بنبرة شخصيتك، بدون إيموجي ولا رموز.")
-        }
         if (prefs.cloudMemory) {
             extra.add(
                 "إذا ذكر المستخدم الآن معلومة ثابتة عن نفسه تستحق الحفظ (اسمه، ما يحبه أو يكرهه، عمله، دراسته، عاداته) " +
@@ -192,9 +189,8 @@ class AiClient(private val prefs: Prefs) {
                 val o = JSONObject(s.substring(a, b + 1))
                 val t = o.optString("text", "").trim()
                 if (t.isNotEmpty()) {
-                    val ja = o.optString("ja", "").trim().ifEmpty { null }
                     val mem = o.optString("remember", "").trim().take(200).ifEmpty { null }
-                    return Reply(t, Emotion.from(o.optString("emotion", "neutral")), ja, mem)
+                    return Reply(t, Emotion.from(o.optString("emotion", "neutral")), mem)
                 }
             } catch (e: Exception) {
                 // model ignored the JSON format: fall through and use the plain text

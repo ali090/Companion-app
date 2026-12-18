@@ -520,7 +520,6 @@ class MascotService : Service() {
         voiceBox?.let { return it }
         val v = Voice(this, prefs)
         v.onSpeaking = { speaking -> mascot?.talking = speaking }
-        v.onProblem = { msg -> say(Emotion.SAD, msg) }
         voiceBox = v
         return v
     }
@@ -530,7 +529,7 @@ class MascotService : Service() {
 
     private fun say(
         e: Emotion, text: String, persist: Boolean = false,
-        ja: String? = null, clip: String? = null, clipChance: Int = 100
+        clip: String? = null, clipChance: Int = 100
     ) {
         val m = mascot ?: return
         voiceBox?.stop()
@@ -556,9 +555,7 @@ class MascotService : Service() {
         if (!persist) h.postDelayed(hideRunnable, (3000L + text.length * 70L).coerceAtMost(12000L))
 
         if (!persist) {
-            if (prefs.voiceJa && !ja.isNullOrBlank()) {
-                voice().speakJapanese(ja)
-            } else if (prefs.voiceDir.isNotBlank() && rnd.nextInt(100) < clipChance) {
+            if (prefs.voiceDir.isNotBlank() && rnd.nextInt(100) < clipChance) {
                 voice().playFor(clipKeys(e, clip))
             }
         }
@@ -952,7 +949,7 @@ class MascotService : Service() {
             result.onSuccess { r ->
                 prefs.addHistory("user", text)
                 prefs.addHistory("assistant", r.text)
-                say(r.emotion, r.text, ja = r.ja, clipChance = 35)
+                say(r.emotion, r.text, clipChance = 35)
                 r.remember?.let { ai.remember(it) }
             }.onFailure { err ->
                 val msg = (err.message ?: "تعذر الاتصال").take(140)

@@ -7,93 +7,23 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import java.util.Random
 
 /**
  * Two ways to give the mascot a voice, both without any library:
- *  - [speakJapanese]: the phone's own text-to-speech engine reading a Japanese sentence.
  *  - [playFor]: short clips from a folder the user chose (their own audio files, never bundled in the app).
  *    A file is used for a situation when its name starts with the situation key, e.g. angry_1.ogg, tap_2.mp3.
  */
 class Voice(private val context: Context, private val prefs: Prefs) {
     var onSpeaking: ((Boolean) -> Unit)? = null
-    var onProblem: ((String) -> Unit)? = null
 
     private val main = Handler(Looper.getMainLooper())
     private val rnd = Random()
 
-    private var tts: TextToSpeech? = null
-    private var ready = false
-    private var failed = false
-    private var pending: String? = null
-
     private var player: MediaPlayer? = null
     private var index: Map<String, List<Uri>> = emptyMap()
     private var indexedDir = ""
-
-    // ------------------------------------------------------------ Japanese text-to-speech
-
-    fun speakJapanese(text: String) {
-        val t = text.trim()
-        if (t.isEmpty() || failed) return
-        stopAudio()
-        if (tts == null) {
-            pending = t
-            tts = TextToSpeech(context.applicationContext) { status -> onTtsInit(status) }
-            return
-        }
-        if (!ready) {
-            pending = t
-            return
-        }
-        speakNow(t)
-    }
-
-    private fun onTtsInit(status: Int) {
-        val engine = tts ?: return
-        if (status != TextToSpeech.SUCCESS) {
-            fail("محرك النطق في جوالك ما اشتغل.")
-            return
-        }
-        val r = engine.setLanguage(Locale.JAPAN)
-        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-            fail("صوت اللغة اليابانية غير مثبّت. من إعدادات الجوال ابحث عن «تحويل النص إلى كلام» وثبّت بيانات اليابانية.")
-            return
-        }
-        engine.setPitch(1.12f)
-        engine.setSpeechRate(1.0f)
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                main.post { onSpeaking?.invoke(true) }
-            }
-
-            override fun onDone(utteranceId: String?) {
-                main.post { onSpeaking?.invoke(false) }
-            }
-
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                main.post { onSpeaking?.invoke(false) }
-            }
-        })
-        ready = true
-        val p = pending
-        pending = null
-        if (p != null) speakNow(p)
-    }
-
-    private fun speakNow(t: String) {
-        tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "u" + System.nanoTime())
-    }
-
-    private fun fail(message: String) {
-        failed = true
-        pending = null
-        main.post { onProblem?.invoke(message) }
-    }
 
     // ------------------------------------------------------------ the user's own clips
 
@@ -204,24 +134,12 @@ class Voice(private val context: Context, private val prefs: Prefs) {
     // ------------------------------------------------------------ lifecycle
 
     fun stop() {
-        pending = null
-        try {
-            tts?.stop()
-        } catch (e: Exception) {
-            // engine gone
-        }
         stopAudio()
         onSpeaking?.invoke(false)
     }
 
     fun shutdown() {
         stop()
-        try {
-            tts?.shutdown()
-        } catch (e: Exception) {
-            // engine gone
-        }
-        tts = null
     }
 
     companion object {

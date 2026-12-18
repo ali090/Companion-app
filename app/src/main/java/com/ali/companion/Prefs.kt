@@ -93,9 +93,6 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putBoolean("cloudMemory", v).apply() }
 
     /** the model also writes a Japanese version of each reply, spoken by the phone's Japanese voice */
-    var voiceJa: Boolean
-        get() = sp.getBoolean("voiceJa", false)
-        set(v) { sp.edit().putBoolean("voiceJa", v).apply() }
 
     /** tree URI of a folder with the user's own voice clips (see README) */
     var voiceDir: String
