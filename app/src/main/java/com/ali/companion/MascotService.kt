@@ -938,7 +938,7 @@ class MascotService : Service() {
             result.onSuccess { r ->
                 prefs.addHistory("user", text)
                 prefs.addHistory("assistant", r.text)
-                say(r.emotion, r.text, ja = r.ja)
+                say(r.emotion, r.text, ja = r.ja, clipChance = 35)
                 r.remember?.let { ai.remember(it) }
             }.onFailure { err ->
                 val msg = (err.message ?: "تعذر الاتصال").take(140)
