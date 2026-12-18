@@ -412,7 +412,7 @@ class MainActivity : Activity() {
             voiceTest?.shutdown()
             val v = Voice(this, prefs)
             voiceTest = v
-            if (!v.playFor("tap", "greet", "angry", "teasing")) toast("ما في مقاطع. اختر المجلد أول")
+            if (!v.playFor(listOf("tap", "greet", "angry", "teasing", "annoyed", "curious", "neutral", "bye"))) toast("ما في مقاطع. اختر المجلد أول")
         })
 
         box.addView(label("للمحادثة بصوتك (زر 🎤 بنافذة الكتابة)", 14f, cAccent, bold = true, top = 18))

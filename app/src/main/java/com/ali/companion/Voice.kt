@@ -97,19 +97,23 @@ class Voice(private val context: Context, private val prefs: Prefs) {
 
     // ------------------------------------------------------------ the user's own clips
 
-    /** Plays a random clip for the first key that has one. Returns false when nothing was played. */
-    fun playFor(vararg keys: String?): Boolean {
+    private var lastPlayed: Uri? = null
+
+    /**
+     * Plays a random clip from the pool of all clips whose key is in [keys]. Never repeats the clip that
+     * just played: if that is the only candidate, nothing is played. Returns false when nothing was played.
+     */
+    fun playFor(keys: List<String>): Boolean {
         if (prefs.voiceDir.isBlank()) return false
         reindex()
-        for (k in keys) {
-            if (k == null) continue
-            val list = index[k.lowercase(Locale.ROOT)]
-            if (!list.isNullOrEmpty()) {
-                play(list[rnd.nextInt(list.size)])
-                return true
-            }
-        }
-        return false
+        val pool = ArrayList<Uri>()
+        for (k in keys.distinct()) index[k.lowercase(Locale.ROOT)]?.let { pool.addAll(it) }
+        pool.remove(lastPlayed)
+        if (pool.isEmpty()) return false
+        val pick = pool[rnd.nextInt(pool.size)]
+        lastPlayed = pick
+        play(pick)
+        return true
     }
 
     /** Names of the situations that have at least one clip (for the settings screen). */

@@ -559,9 +559,23 @@ class MascotService : Service() {
             if (prefs.voiceJa && !ja.isNullOrBlank()) {
                 voice().speakJapanese(ja)
             } else if (prefs.voiceDir.isNotBlank() && rnd.nextInt(100) < clipChance) {
-                voice().playFor(clip, e.key)
+                voice().playFor(clipKeys(e, clip))
             }
         }
+    }
+
+    /** Which clip names fit this moment: greetings only use greet clips; a tap uses the emotion of the line, then tap/neutral. */
+    private fun clipKeys(e: Emotion, clip: String?): List<String> {
+        if (clip == "greet") return listOf("greet")
+        val byEmotion = when (e) {
+            Emotion.ANGRY -> listOf("angry")
+            Emotion.ANNOYED -> listOf("annoyed", "angry")
+            Emotion.TEASING, Emotion.LAUGHING -> listOf("teasing")
+            Emotion.CURIOUS, Emotion.CONFUSED, Emotion.THINKING, Emotion.SURPRISED -> listOf("curious")
+            Emotion.NEUTRAL -> listOf("neutral")
+            else -> emptyList()
+        }
+        return if (clip == "tap") byEmotion + listOf("tap", "neutral") else byEmotion
     }
 
     private fun showBubble(text: String, e: Emotion) {
